@@ -32,6 +32,18 @@ public final class Highlighter {
 		}
 	}
 
+	/** Called every tick while the key is held. */
+	static void showAll(Minecraft client) {
+		String here = client.level.dimension().identifier().toString();
+		for (ChestStore.Chest chest : ChestStore.all()) {
+			if (!chest.dimension().equals(here)) continue;
+			Gizmos.cuboid(chest.pos(), GizmoStyle.stroke(COLOR, 4.0f)).setAlwaysOnTop();
+			if (chest.other() != null) {
+				Gizmos.cuboid(chest.other(), GizmoStyle.stroke(COLOR, 4.0f)).setAlwaysOnTop();
+			}
+		}
+	}
+
 	static void clear() {
 		TARGETS.clear();
 		ticksLeft = 0;

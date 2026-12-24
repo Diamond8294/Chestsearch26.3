@@ -12,15 +12,18 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ShulkerBoxMenu;
 import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
 
 public class ChestSearchClient implements ClientModInitializer {
 	private static BlockPos clicked;     // container just right-clicked
 	private static int clickedTicks;     // how long we still wait for its screen
-	private static ChestMenu openMenu;   // menu being recorded
+	private static AbstractContainerMenu openMenu;   // menu being recorded
 	private static BlockPos openPos;
 
 	@Override
@@ -29,6 +32,9 @@ public class ChestSearchClient implements ClientModInitializer {
 				Identifier.fromNamespaceAndPath("chestsearch", "main"));
 		KeyMapping openKey = KeyMappingHelper.registerKeyMapping(
 				new KeyMapping("key.chestsearch.open", InputConstants.KEY_K, category));
+
+		KeyMapping showAllKey = KeyMappingHelper.registerKeyMapping(
+				new KeyMapping("key.chestsearch.showall", InputConstants.KEY_H, category));
 
 		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
 			if (level.isClientSide()) {
@@ -48,6 +54,10 @@ public class ChestSearchClient implements ClientModInitializer {
 			ChestStore.ensureLoaded(client);
 			record(client);
 			Highlighter.tick(client);
+			if (showAllKey.isDown() && client.gui.screen() == null) {
+				ChestStore.prune(client);
+				Highlighter.showAll(client);
+			}
 			while (openKey.consumeClick()) {
 				if (client.gui.screen() == null) {
 					ChestStore.prune(client);
@@ -65,14 +75,16 @@ public class ChestSearchClient implements ClientModInitializer {
 	}
 
 	static boolean isStorage(Block block) {
-		return block instanceof ChestBlock || block instanceof BarrelBlock;
+		return block instanceof ChestBlock || block instanceof BarrelBlock
+				|| block instanceof ShulkerBoxBlock;
 	}
 
 	private static void record(Minecraft client) {
 		if (clickedTicks > 0 && --clickedTicks == 0) clicked = null;
 
 		if (client.gui.screen() instanceof AbstractContainerScreen<?> screen
-				&& screen.getMenu() instanceof ChestMenu menu) {
+				&& (screen.getMenu() instanceof ChestMenu || screen.getMenu() instanceof ShulkerBoxMenu)) {
+			AbstractContainerMenu menu = screen.getMenu();
 			if (menu != openMenu && clicked != null) {
 				openMenu = menu;
 				openPos = clicked;

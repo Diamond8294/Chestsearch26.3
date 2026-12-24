@@ -10,6 +10,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
@@ -27,7 +28,7 @@ import java.util.List;
 import java.util.Map;
 
 public final class ChestStore {
-	public record Chest(String dimension, BlockPos pos, BlockPos other, List<ItemStack> items) {}
+	public record Chest(String dimension, BlockPos pos, BlockPos other, String type, List<ItemStack> items) {}
 
 	private static final Map<String, Chest> CHESTS = new LinkedHashMap<>();
 	private static Path file;
@@ -59,6 +60,7 @@ public final class ChestStore {
 				Chest chest = new Chest(o.get("dimension").getAsString(),
 						BlockPos.of(o.get("pos").getAsLong()),
 						o.has("other") ? BlockPos.of(o.get("other").getAsLong()) : null,
+						o.has("type") ? o.get("type").getAsString() : "",
 						items);
 				CHESTS.put(key(chest.dimension(), chest.pos()), chest);
 			}
@@ -67,7 +69,7 @@ public final class ChestStore {
 		}
 	}
 
-	static void update(Minecraft client, BlockPos clicked, ChestMenu menu) {
+	static void update(Minecraft client, BlockPos clicked, AbstractContainerMenu menu) {
 		BlockState state = client.level.getBlockState(clicked);
 		if (!ChestSearchClient.isStorage(state.getBlock())) return;
 
@@ -83,14 +85,14 @@ public final class ChestStore {
 		}
 
 		List<ItemStack> items = new ArrayList<>();
-		for (int i = 0; i < menu.getRowCount() * 9; i++) {
+		for (int i = 0; i < (menu instanceof ChestMenu chestMenu ? chestMenu.getRowCount() * 9 : 27); i++) {
 			ItemStack stack = menu.getSlot(i).getItem();
 			if (!stack.isEmpty()) items.add(stack.copy());
 		}
 
 		String dimension = client.level.dimension().identifier().toString();
 		if (other != null) CHESTS.remove(key(dimension, other));
-		CHESTS.put(key(dimension, pos), new Chest(dimension, pos, other, items));
+		CHESTS.put(key(dimension, pos), new Chest(dimension, pos, other, state.getBlock().getName().getString(), items));
 	}
 
 	/** Forget containers that are loaded nearby but no longer there. */
@@ -110,6 +112,7 @@ public final class ChestStore {
 			o.addProperty("dimension", chest.dimension());
 			o.addProperty("pos", chest.pos().asLong());
 			if (chest.other() != null) o.addProperty("other", chest.other().asLong());
+			o.addProperty("type", chest.type());
 			JsonArray items = new JsonArray();
 			for (ItemStack stack : chest.items()) {
 				ItemStack.CODEC.encodeStart(ops, stack).result().ifPresent(items::add);
@@ -142,6 +145,18 @@ public final class ChestStore {
 			}
 		}
 		return result;
+	}
+
+	/** For example "Double Chest" or "Barrel". */
+	static String typeName(Minecraft client, Chest chest) {
+		String type = chest.type();
+		// Entries saved by older versions have no type, so look at the block if it is loaded
+		if (type.isEmpty()) {
+			boolean visible = chest.dimension().equals(client.level.dimension().identifier().toString())
+					&& client.level.isLoaded(chest.pos());
+			type = visible ? client.level.getBlockState(chest.pos()).getBlock().getName().getString() : "Storage";
+		}
+		return chest.other() != null ? "Double " + type : type;
 	}
 
 	static Iterable<Chest> all() {

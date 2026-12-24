@@ -120,10 +120,16 @@ public class SearchScreen extends Screen {
 
 		Entry hovered = entryAt(mouseX, mouseY);
 		if (hovered != null) {
-			graphics.setComponentTooltipForNextFrame(font, List.of(
-					hovered.stack.getHoverName(),
-					Component.literal("Total: " + hovered.total),
-					Component.literal("Click to locate")), mouseX, mouseY);
+			List<Component> lines = new ArrayList<>();
+			lines.add(hovered.stack.getHoverName());
+			lines.add(Component.literal("Total: " + hovered.total));
+			List<String> places = locations(hovered);
+			for (int i = 0; i < Math.min(places.size(), 8); i++) {
+				lines.add(Component.literal("§7" + places.get(i)));
+			}
+			if (places.size() > 8) lines.add(Component.literal("§7+" + (places.size() - 8) + " more"));
+			lines.add(Component.literal("Click to locate"));
+			graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
 		}
 	}
 
@@ -148,35 +154,50 @@ public class SearchScreen extends Screen {
 		return true;
 	}
 
-	/** Print every chest holding the item and highlight the ones in this dimension. */
-	private void locate(Entry entry) {
-		String here = minecraft.level.dimension().identifier().toString();
-		List<BlockPos> highlight = new ArrayList<>();
-		minecraft.player.sendSystemMessage(Component.literal("§a" + entry.stack.getHoverName().getString() + ":"));
+	private static int count(Entry entry, List<ItemStack> stacks) {
+		int count = 0;
+		for (ItemStack stack : stacks) {
+			if (ItemStack.isSameItemSameComponents(entry.stack, stack)) count += stack.getCount();
+		}
+		return count;
+	}
 
+	/** One line for each place the item is, with count, storage type and coordinates. */
+	private List<String> locations(Entry entry) {
+		String here = minecraft.level.dimension().identifier().toString();
+		List<String> lines = new ArrayList<>();
 		for (ChestStore.Chest chest : ChestStore.all()) {
-			int direct = 0;
-			for (ItemStack stack : chest.items()) {
-				if (ItemStack.isSameItemSameComponents(entry.stack, stack)) direct += stack.getCount();
-			}
-			int count = 0;
-			for (ItemStack stack : ChestStore.withContents(chest.items())) {
-				if (ItemStack.isSameItemSameComponents(entry.stack, stack)) count += stack.getCount();
-			}
-			if (count == 0) continue;
+			int direct = count(entry, chest.items());
+			int inShulkers = count(entry, ChestStore.withContents(chest.items())) - direct;
+			if (direct + inShulkers == 0) continue;
 
 			BlockPos p = chest.pos();
-			String where = p.getX() + " " + p.getY() + " " + p.getZ();
-			if (chest.dimension().equals(here)) {
-				highlight.add(p);
-				if (chest.other() != null) highlight.add(chest.other());
-			} else {
+			String type = ChestStore.typeName(minecraft, chest);
+			String where = " at " + p.getX() + " " + p.getY() + " " + p.getZ();
+			if (!chest.dimension().equals(here)) {
 				where += " (" + chest.dimension().replace("minecraft:", "") + ")";
 			}
-			minecraft.player.sendSystemMessage(Component.literal("  " + count + "x at " + where
-					+ (count > direct ? " [" + (count - direct) + " in shulkers]" : "")));
+			if (direct > 0) lines.add(direct + "x in " + type + where);
+			if (inShulkers > 0) lines.add(inShulkers + "x in Shulker Box inside " + type + where);
+		}
+		return lines;
+	}
+
+	/** Print every place holding the item and highlight the ones in this dimension. */
+	private void locate(Entry entry) {
+		String here = minecraft.level.dimension().identifier().toString();
+		minecraft.player.sendSystemMessage(Component.literal("§a" + entry.stack.getHoverName().getString() + ":"));
+		for (String line : locations(entry)) {
+			minecraft.player.sendSystemMessage(Component.literal("  " + line));
 		}
 
+		List<BlockPos> highlight = new ArrayList<>();
+		for (ChestStore.Chest chest : ChestStore.all()) {
+			if (chest.dimension().equals(here) && count(entry, ChestStore.withContents(chest.items())) > 0) {
+				highlight.add(chest.pos());
+				if (chest.other() != null) highlight.add(chest.other());
+			}
+		}
 		Highlighter.show(here, highlight);
 		minecraft.gui.setScreen(null);
 	}
