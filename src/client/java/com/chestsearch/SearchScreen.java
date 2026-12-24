@@ -61,7 +61,7 @@ public class SearchScreen extends Screen {
 	private void collect() {
 		entries.clear();
 		for (ChestStore.Chest chest : ChestStore.all()) {
-			for (ItemStack stack : chest.items()) {
+			for (ItemStack stack : ChestStore.withContents(chest.items())) {
 				Entry match = null;
 				for (Entry entry : entries) {
 					if (ItemStack.isSameItemSameComponents(entry.stack, stack)) {
@@ -155,8 +155,12 @@ public class SearchScreen extends Screen {
 		minecraft.player.sendSystemMessage(Component.literal("§a" + entry.stack.getHoverName().getString() + ":"));
 
 		for (ChestStore.Chest chest : ChestStore.all()) {
-			int count = 0;
+			int direct = 0;
 			for (ItemStack stack : chest.items()) {
+				if (ItemStack.isSameItemSameComponents(entry.stack, stack)) direct += stack.getCount();
+			}
+			int count = 0;
+			for (ItemStack stack : ChestStore.withContents(chest.items())) {
 				if (ItemStack.isSameItemSameComponents(entry.stack, stack)) count += stack.getCount();
 			}
 			if (count == 0) continue;
@@ -169,7 +173,8 @@ public class SearchScreen extends Screen {
 			} else {
 				where += " (" + chest.dimension().replace("minecraft:", "") + ")";
 			}
-			minecraft.player.sendSystemMessage(Component.literal("  " + count + "x at " + where));
+			minecraft.player.sendSystemMessage(Component.literal("  " + count + "x at " + where
+					+ (count > direct ? " [" + (count - direct) + " in shulkers]" : "")));
 		}
 
 		Highlighter.show(here, highlight);

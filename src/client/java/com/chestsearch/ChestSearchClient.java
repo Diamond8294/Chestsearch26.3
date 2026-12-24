@@ -10,6 +10,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.level.block.BarrelBlock;
@@ -24,8 +25,10 @@ public class ChestSearchClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		KeyMapping.Category category = KeyMapping.Category.register(
+				Identifier.fromNamespaceAndPath("chestsearch", "main"));
 		KeyMapping openKey = KeyMappingHelper.registerKeyMapping(
-				new KeyMapping("key.chestsearch.open", InputConstants.KEY_K, KeyMapping.Category.MISC));
+				new KeyMapping("key.chestsearch.open", InputConstants.KEY_K, category));
 
 		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
 			if (level.isClientSide()) {

@@ -9,8 +9,10 @@ import com.mojang.serialization.JsonOps;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
@@ -127,6 +129,19 @@ public final class ChestStore {
 		save();
 		CHESTS.clear();
 		file = null;
+	}
+
+	/** The stacks in a chest, plus everything inside any shulker boxes among them. */
+	static List<ItemStack> withContents(List<ItemStack> stacks) {
+		List<ItemStack> result = new ArrayList<>();
+		for (ItemStack stack : stacks) {
+			result.add(stack);
+			ItemContainerContents inside = stack.get(DataComponents.CONTAINER);
+			if (inside != null) {
+				inside.itemCopies().filter(s -> !s.isEmpty()).forEach(result::add);
+			}
+		}
+		return result;
 	}
 
 	static Iterable<Chest> all() {
