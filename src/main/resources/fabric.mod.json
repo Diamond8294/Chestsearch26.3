@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "chestsearch",
+  "version": "${version}",
+  "name": "Chest Search",
+  "description": "Search the chests you have opened and highlight where an item is.",
+  "environment": "client",
+  "entrypoints": { "client": ["com.chestsearch.ChestSearchClient"] },
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
